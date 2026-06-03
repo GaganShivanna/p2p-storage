@@ -1,0 +1,21 @@
+# Compiled binaries
+/bin/
+*.exe
+
+# Local runtime / smoke-test artifacts
+/.smoke/
+/data/
+*.log
+
+# Go build/test cache artifacts
+*.test
+*.out
+coverage.*
+
+# Rendered k8s output
+k8s/rendered.yaml
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/

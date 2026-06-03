@@ -1,0 +1,27 @@
+# Headless Service (clusterIP: None) gives each StatefulSet peer a stable DNS
+# name: <pod>.p2p-peer-headless.<ns>.svc.cluster.local. The gateway resolves the
+# grpc_addr a peer advertises (e.g. peer-0.p2p-peer-headless:8090) directly to
+# that pod's IP — this is how peers are discovered without a load balancer in
+# front of them.
+apiVersion: v1
+kind: Service
+metadata:
+  name: p2p-peer-headless
+  labels:
+    app: p2p-peer
+    app.kubernetes.io/part-of: p2p-storage
+spec:
+  clusterIP: None
+  selector:
+    app: p2p-peer
+  publishNotReadyAddresses: true
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+    - name: grpc
+      port: 8090
+      targetPort: 8090
+    - name: metrics
+      port: 9090
+      targetPort: 9090

@@ -1,0 +1,83 @@
+{
+  "title": "P2P Storage Overview",
+  "uid": "p2p-overview",
+  "tags": ["p2p", "distributed-storage"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Active peers",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "p2p_active_peers",
+          "legendFormat": "peers"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Upload throughput (bytes/s)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "targets": [
+        {
+          "expr": "sum(rate(p2p_throughput_bytes_total{direction=\"upload\"}[1m]))",
+          "legendFormat": "upload"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Download throughput (bytes/s)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "targets": [
+        {
+          "expr": "sum(rate(p2p_throughput_bytes_total{direction=\"download\"}[1m]))",
+          "legendFormat": "download"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Transfer latency p95 (s)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(p2p_transfer_latency_seconds_bucket[5m])) by (le, direction))",
+          "legendFormat": "{{direction}}"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Failed transfers",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+      "targets": [
+        {
+          "expr": "sum(rate(p2p_failed_transfers_total[5m])) by (reason)",
+          "legendFormat": "{{reason}}"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Replication status (min replicas per chunk)",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "targets": [
+        {
+          "expr": "min(p2p_replication_status)",
+          "legendFormat": "min replicas"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+# Apply the whole stack with: kubectl apply -k k8s/
+# All resources land in the `p2p` namespace.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: p2p
+
+resources:
+  - namespace.yaml
+  - configmaps/config.yaml
+  - services/metadata.yaml
+  - services/peer-headless.yaml
+  - services/gateway.yaml
+  - deployments/metadata.yaml
+  - deployments/gateway.yaml
+  - statefulsets/peer.yaml
+  - hpa/gateway-hpa.yaml

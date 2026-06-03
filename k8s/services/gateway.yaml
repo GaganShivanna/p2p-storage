@@ -1,0 +1,20 @@
+# Client-facing Service for the gateway. Type ClusterIP by default; for local
+# Minikube use `minikube service p2p-gateway -n p2p` or port-forward to reach it.
+apiVersion: v1
+kind: Service
+metadata:
+  name: p2p-gateway
+  labels:
+    app: p2p-gateway
+    app.kubernetes.io/part-of: p2p-storage
+spec:
+  type: ClusterIP
+  selector:
+    app: p2p-gateway
+  ports:
+    - name: api
+      port: 8000
+      targetPort: 8000
+    - name: metrics
+      port: 9091
+      targetPort: 9091

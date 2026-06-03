@@ -1,0 +1,42 @@
+# The metadata service is a single replica (in-memory registry). It does not
+# need stable storage: peers re-announce their chunk inventory on every
+# (re)registration, so the index rebuilds itself after a metadata restart.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: p2p-metadata
+  labels:
+    app: p2p-metadata
+    app.kubernetes.io/part-of: p2p-storage
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: p2p-metadata
+  template:
+    metadata:
+      labels:
+        app: p2p-metadata
+    spec:
+      containers:
+        - name: metadata
+          image: p2p-storage:latest
+          imagePullPolicy: IfNotPresent
+          command: ["/usr/local/bin/metadata"]
+          args:
+            - "--port=7100"
+            - "--metrics-port=9092"
+          ports:
+            - { name: api, containerPort: 7100 }
+            - { name: metrics, containerPort: 9092 }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 7100 }
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: 7100 }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests: { cpu: "50m", memory: "32Mi" }
+            limits: { cpu: "250m", memory: "128Mi" }

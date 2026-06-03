@@ -1,0 +1,79 @@
+syntax = "proto3";
+
+package p2p;
+
+// go_package controls where protoc-gen-go writes the generated package and the
+// import path other Go code uses to reach it.
+option go_package = "github.com/GaganShivanna/p2p-storage/proto/p2ppb;p2ppb";
+
+// PeerInfo describes a single peer node and is exchanged during registration
+// and heartbeats with the metadata service.
+message PeerInfo {
+  string id = 1;
+  string addr = 2;
+  int64 available_bytes = 3;
+  int64 last_heartbeat = 4; // unix seconds
+}
+
+// ChunkMeta is the metadata service's view of a chunk: where it lives and how
+// many replicas currently exist.
+message ChunkMeta {
+  string hash = 1;
+  int64 size = 2;
+  repeated string peer_ids = 3;
+  int32 replication_count = 4;
+}
+
+// TransferRequest is used on both transfer paths.
+//
+// For GetChunk it carries the requested chunk_hash. For the StoreChunk client
+// stream it carries data frames: the first message MAY set chunk_hash as a hint
+// and subsequent messages carry data. The peer is content-addressable, so it
+// always recomputes the hash from the bytes it receives rather than trusting
+// the hint.
+message TransferRequest {
+  string chunk_hash = 1;
+  string requester_peer_id = 2;
+  bytes data = 3; // one frame of chunk bytes (StoreChunk stream)
+}
+
+// TransferResponse carries a slice of chunk data. For large chunks the server
+// streams many of these messages; data is sized to the gRPC frame, never a
+// whole chunk.
+message TransferResponse {
+  string chunk_hash = 1;
+  bool found = 2;
+  bytes data = 3;
+}
+
+// UploadRequest is the header (filename, size) followed by data frames for a
+// client upload through the gateway.
+message UploadRequest {
+  string filename = 1;
+  int64 total_size = 2;
+  bytes data = 3;
+}
+
+// UploadResponse maps a stored file to its ordered chunk hashes.
+message UploadResponse {
+  string file_id = 1;
+  repeated string chunk_hashes = 2;
+}
+
+// PeerService is implemented by every peer node.
+service PeerService {
+  // Heartbeat lets a peer announce liveness; the reply echoes server-side view.
+  rpc Heartbeat(PeerInfo) returns (PeerInfo);
+  // GetChunk streams a chunk's bytes back to the caller.
+  rpc GetChunk(TransferRequest) returns (stream TransferResponse);
+  // StoreChunk streams a chunk's bytes to the peer and returns its metadata.
+  rpc StoreChunk(stream TransferRequest) returns (ChunkMeta);
+}
+
+// GatewayService is the client-facing API.
+service GatewayService {
+  // Upload streams a file in; the gateway chunks and replicates it.
+  rpc Upload(stream UploadRequest) returns (UploadResponse);
+  // Download streams a previously uploaded file back out.
+  rpc Download(UploadResponse) returns (stream TransferResponse);
+}

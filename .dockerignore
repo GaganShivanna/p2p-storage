@@ -1,0 +1,14 @@
+bin/
+.smoke/
+data/
+*.log
+.git/
+.gitignore
+docs/
+dashboard/
+k8s/
+monitoring/
+scripts/
+README.md
+CLAUDE.md
+PROJECT_SPEC.md

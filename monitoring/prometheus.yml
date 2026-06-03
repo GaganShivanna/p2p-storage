@@ -1,0 +1,40 @@
+# Scrape config for local/docker-compose observability stack.
+# Targets use host.docker.internal so Prometheus (in Docker) can reach
+# services running on the host via `make run` or manual terminals.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: p2p-metadata
+    static_configs:
+      - targets: ["host.docker.internal:9092"]
+        labels:
+          service: metadata
+
+  - job_name: p2p-gateway
+    static_configs:
+      - targets: ["host.docker.internal:9091"]
+        labels:
+          service: gateway
+
+  - job_name: p2p-peer-1
+    static_configs:
+      - targets: ["host.docker.internal:9090"]
+        labels:
+          service: peer
+          peer_id: peer-1
+
+  - job_name: p2p-peer-2
+    static_configs:
+      - targets: ["host.docker.internal:9093"]
+        labels:
+          service: peer
+          peer_id: peer-2
+
+  - job_name: p2p-peer-3
+    static_configs:
+      - targets: ["host.docker.internal:9094"]
+        labels:
+          service: peer
+          peer_id: peer-3

@@ -1,0 +1,55 @@
+# The gateway is stateless (it holds only the in-memory file manifest), so it
+# runs as a Deployment and is the natural target for horizontal autoscaling.
+# CPU requests are set so the HPA has a baseline to scale against.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: p2p-gateway
+  labels:
+    app: p2p-gateway
+    app.kubernetes.io/part-of: p2p-storage
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: p2p-gateway
+  template:
+    metadata:
+      labels:
+        app: p2p-gateway
+    spec:
+      containers:
+        - name: gateway
+          image: p2p-storage:latest
+          imagePullPolicy: IfNotPresent
+          command: ["/usr/local/bin/gateway"]
+          args:
+            - "--port=8000"
+            - "--metrics-port=9091"
+            - "--metadata-addr=$(METADATA_ADDR)"
+            - "--replication=$(REPLICATION)"
+          env:
+            - name: METADATA_ADDR
+              valueFrom:
+                configMapKeyRef:
+                  name: p2p-config
+                  key: METADATA_ADDR
+            - name: REPLICATION
+              valueFrom:
+                configMapKeyRef:
+                  name: p2p-config
+                  key: REPLICATION
+          ports:
+            - { name: api, containerPort: 8000 }
+            - { name: metrics, containerPort: 9091 }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8000 }
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: 8000 }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests: { cpu: "100m", memory: "64Mi" }
+            limits: { cpu: "1", memory: "256Mi" }

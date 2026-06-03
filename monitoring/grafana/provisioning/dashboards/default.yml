@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: p2p
+    orgId: 1
+    folder: P2P Storage
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards

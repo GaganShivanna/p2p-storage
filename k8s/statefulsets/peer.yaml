@@ -1,0 +1,78 @@
+# Peers run as a StatefulSet (not a Deployment) so each pod gets a stable,
+# ordinal identity (peer-0, peer-1, peer-2) and its own PersistentVolumeClaim
+# that survives pod restarts/rescheduling. The peer uses its pod name as its
+# peer id and advertises its stable headless-service DNS name, so chunk replica
+# locations remain valid across restarts — the basis of "no data loss on
+# restart".
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: peer
+  labels:
+    app: p2p-peer
+    app.kubernetes.io/part-of: p2p-storage
+spec:
+  serviceName: p2p-peer-headless
+  replicas: 3
+  selector:
+    matchLabels:
+      app: p2p-peer
+  template:
+    metadata:
+      labels:
+        app: p2p-peer
+    spec:
+      # distroless nonroot runs as uid 65532; fsGroup lets it write the PVC.
+      securityContext:
+        fsGroup: 65532
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: peer
+          image: p2p-storage:latest
+          imagePullPolicy: IfNotPresent
+          command: ["/usr/local/bin/peer"]
+          args:
+            - "--id=$(POD_NAME)"
+            - "--port=8080"
+            - "--grpc-port=8090"
+            - "--metrics-port=9090"
+            - "--metadata-addr=$(METADATA_ADDR)"
+            - "--advertise-addr=http://$(POD_NAME).p2p-peer-headless:8080"
+            - "--advertise-grpc=$(POD_NAME).p2p-peer-headless:8090"
+            - "--data-dir=/data"
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: METADATA_ADDR
+              valueFrom:
+                configMapKeyRef:
+                  name: p2p-config
+                  key: METADATA_ADDR
+          ports:
+            - { name: http, containerPort: 8080 }
+            - { name: grpc, containerPort: 8090 }
+            - { name: metrics, containerPort: 9090 }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests: { cpu: "100m", memory: "64Mi" }
+            limits: { cpu: "500m", memory: "256Mi" }
+          volumeMounts:
+            - name: data
+              mountPath: /data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
