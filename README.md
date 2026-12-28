@@ -8,6 +8,65 @@ Content-addressable chunked storage, streaming transfers with O(1) memory,
 [`CLAUDE.md`](./CLAUDE.md) for engineering rules and [`PROJECT_SPEC.md`](./PROJECT_SPEC.md)
 for the full spec.
 
+## Architecture
+
+```mermaid
+flowchart TB
+    client["Client"] -->|"HTTP upload, download"| gateway
+    subgraph cluster["Storage cluster"]
+        gateway["Gateway<br/>splits files into chunks"]
+        repair["Repair manager<br/>runs inside the gateway"]
+        metadata["Metadata service<br/>peer registry, chunk index"]
+        peers["Peers<br/>3 replicas of each chunk"]
+        gateway -->|"gRPC chunk streams"| peers
+        gateway -->|"who holds a chunk?"| metadata
+        peers -->|"heartbeat every 5s"| metadata
+        repair -->|"find missing replicas"| metadata
+        repair -->|"copy peer to peer"| peers
+    end
+    peers --> disk[("Disk<br/>addressed by SHA-256")]
+    cluster -.->|"/metrics"| monitoring["Prometheus<br/>and Grafana"]
+
+    classDef own fill:#dbeafe,stroke:#2563eb,color:#0f172a
+    classDef other fill:#f1f5f9,stroke:#64748b,color:#0f172a
+    class gateway,repair,metadata,peers own
+    class client,disk,monitoring other
+    style cluster fill:transparent,stroke:#2563eb
+```
+
+Client-facing traffic is HTTP; peer-to-peer chunk transfer is multiplexed gRPC
+streaming.
+
+- **gateway** (`cmd/gateway`) — client-facing API; chunks uploads and reassembles downloads.
+- **peer** (`cmd/peer`) — owns a `DiskStore`; serves chunk PUT/GET; heartbeats to metadata.
+- **metadata** (`cmd/metadata`) — peer registry + chunk-to-peer index (in-memory for now; Redis/Postgres later).
+- **internal/storage** — the content-addressable storage engine (the heart of the system).
+
+### When a peer fails
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant G as Gateway
+    participant M as Metadata
+    participant P as Healthy peers
+    Note over M: A peer misses its 15s heartbeat limit
+    M->>M: Remove the dead peer
+    C->>G: Download a file
+    G->>M: Which peers hold each chunk?
+    G->>P: Fetch it, trying the next replica on error
+    P-->>C: File, streamed through the gateway
+    loop Every 10s
+        G->>M: Which chunks have too few replicas?
+        G->>P: Copy them to another peer
+        G->>M: Record the new replicas
+    end
+```
+
+File manifests (which chunks make up a file) are held in the gateway's memory, so
+a file can only be downloaded through the gateway process that accepted it, and
+not after that process restarts. A durable manifest store is planned.
+
 ## Status
 
 **Phase 1 (foundation) + Phase 2 (streaming) — working.** A 1 metadata + N peer
@@ -68,22 +127,6 @@ downloadable throughout via failover.
 - GitHub Actions CI (`go test`, `kubectl kustomize`)
 
 React topology UI remains a stretch goal in `CLAUDE.md`.
-
-## Architecture
-
-```
-client ──HTTP──> gateway ──gRPC stream──> peer(s) ──> disk (sharded, content-addressed)
-                    │                        ▲
-                    └──> metadata <──────────┘   (peer registry + chunk→peer index)
-```
-
-Client-facing traffic is HTTP; peer-to-peer chunk transfer is multiplexed gRPC
-streaming.
-
-- **gateway** (`cmd/gateway`) — client-facing API; chunks uploads and reassembles downloads.
-- **peer** (`cmd/peer`) — owns a `DiskStore`; serves chunk PUT/GET; heartbeats to metadata.
-- **metadata** (`cmd/metadata`) — peer registry + chunk-to-peer index (in-memory for now; Redis/Postgres later).
-- **internal/storage** — the content-addressable storage engine (the heart of the system).
 
 ## Requirements
 
